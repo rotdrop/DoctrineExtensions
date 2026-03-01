@@ -15,6 +15,7 @@ use Doctrine\DBAL\Platforms\AbstractPlatform;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Types\Type;
 use Doctrine\DBAL\Types\Types;
+use Doctrine\ORM\Configuration;
 use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\Query\AST\DeleteStatement;
@@ -132,6 +133,37 @@ class TranslationWalker extends SqlOutputWalker
         $this->platform = $this->getConnection()->getDatabasePlatform();
         $this->listener = $this->getTranslatableListener();
         $this->extractTranslatedComponents($queryComponents);
+    }
+
+    public static function configure(
+        Configuration $configuration,
+        ?string $translatableLocale = null,
+        ?bool $translationFallback = null,
+    ): void {
+        $configuration->addCustomHydrationMode(
+            self::HYDRATE_OBJECT_TRANSLATION,
+            ObjectHydrator::class,
+        );
+        $configuration->addCustomHydrationMode(
+            self::HYDRATE_SIMPLE_OBJECT_TRANSLATION,
+            SimpleObjectHydrator::class
+        );
+        $configuration->setDefaultQueryHint(
+            Query::HINT_CUSTOM_OUTPUT_WALKER,
+            static::class,
+        );
+        if (null !== $translatableLocale) {
+            $configuration->setDefaultQueryHint(
+                TranslatableListener::HINT_TRANSLATABLE_LOCALE,
+                $translatableLocale,
+            );
+        }
+        if (null !== $translationFallback) {
+            $configuration->setDefaultQueryHint(
+                TranslatableListener::HINT_FALLBACK,
+                $translationFallback, // fallback to default values in case if record is not translated
+            );
+        }
     }
 
     /**
